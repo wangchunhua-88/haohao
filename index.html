@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pronunciation Detective - 听发音找不同单词</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#8b5cf6',
+                        accent: '#10b981',
+                        neutral: '#f3f4f6',
+                        'neutral-dark': '#374151'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slow': 'bounce 2s infinite',
+                        'wave': 'wave 1.5s infinite ease-in-out',
+                    },
+                    keyframes: {
+                        wave: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .text-shadow-lg {
+                text-shadow: 0 4px 8px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.08);
+            }
+            .btn-3d {
+                @apply relative transform active:translate-y-1 active:shadow-[0_2px_0_0] transition-all duration-150;
+            }
+            .btn-3d-primary {
+                @apply shadow-[0_4px_0_0_#2563eb] active:shadow-[0_2px_0_0_#2563eb];
+            }
+            .btn-3d-secondary {
+                @apply shadow-[0_4px_0_0_#7c3aed] active:shadow-[0_2px_0_0_#7c3aed];
+            }
+            .btn-3d-accent {
+                @apply shadow-[0_4px_0_0_#059669] active:shadow-[0_2px_0_0_#059669];
+            }
+            .sound-wave {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 80px;
+            }
+            .sound-wave span {
+                display: block;
+                width: 3px;
+                margin: 0 2px;
+                border-radius: 3px;
+                animation: wave 1s infinite ease-in-out;
+            }
+            @keyframes wave {
+                0%, 100% {
+                    height: 10px;
+                }
+                50% {
+                    height: 40px;
+                }
+            }
+            .sound-wave span:nth-child(2n) {
+                animation-delay: 0.2s;
+            }
+            .sound-wave span:nth-child(3n) {
+                animation-delay: 0.4s;
+            }
+            .sound-wave span:nth-child(4n) {
+                animation-delay: 0.6s;
+            }
+            .sound-wave span:nth-child(5n) {
+                animation-delay: 0.8s;
+            }
+            .confetti {
+                position: absolute;
+                width: 10px;
+                height: 10px;
+                background-color: #f00;
+                opacity: 0.8;
+                animation: confetti-fall 3s ease-in-out forwards;
+            }
+            @keyframes confetti-fall {
+                0% {
+                    transform: translateY(-100vh) rotate(0deg);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(100vh) rotate(720deg);
+                    opacity: 0;
+                }
+            }
+            .word-card {
+                @apply bg-white rounded-xl shadow-md p-4 transition-all duration-300 hover:shadow-lg hover:scale-105 cursor-pointer border-2 border-transparent;
+            }
+            .word-card.selected {
+                @apply border-primary bg-blue-50;
+            }
+            .word-card.correct {
+                @apply border-accent bg-green-50;
+            }
+            .word-card.incorrect {
+                @apply border-red-500 bg-red-50;
+            }
+            .pronunciation-highlight {
+                @apply font-bold text-primary;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-blue-50 to-purple-50 min-h-screen font-sans">
+    <!-- Game Container -->
+    <div id="game-container" class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Game Screens -->
+        <div id="screens" class="relative">
+            <!-- Start Screen -->
+            <div id="start-screen" class="screen active">
+                <div class="flex flex-col items-center justify-center min-h-[80vh] text-center">
+                    <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/f9760a637e234f7aac9777ddc4568fe9~tplv-a9rns2rl98-image.image?rcl=202512021136130E75B3A41EE1928E16A6&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1767238590&x-signature=MxdHCtENOv%2BC6DnWeJd823F4UwE%3D" 
+                         alt="Sound Wave" 
+                         class="w-full max-w-md rounded-lg shadow-xl mb-8 animate-pulse-slow">
+                    <h1 class="text-5xl md:text-6xl font-bold text-primary mb-6 text-shadow-lg">
+                        Pronunciation Detective
+                    </h1>
+                    <p class="text-xl text-gray-600 mb-2">听发音找不同单词</p>
+                    <p class="text-lg text-gray-500 mb-10 max-w-lg">
+                        测试你的英语发音辨别能力！听一听，找一找，选择发音不同的单词，挑战你的耳朵极限！
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-4 w-full max-w-md">
+                        <button id="start-game-btn" 
+                                class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white font-bold py-4 px-8 rounded-full text-xl transition-all duration-200 transform hover:scale-105">
+                            开始游戏
+                        </button>
+                        <button id="how-to-play-btn" 
+                                class="btn-3d bg-white hover:bg-gray-100 text-primary font-bold py-4 px-8 rounded-full text-xl shadow-[0_4px_0_0_#e5e7eb] active:shadow-[0_2px_0_0_#e5e7eb] transition-all duration-200 transform hover:scale-105">
+                            如何玩
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- How to Play Screen -->
+            <div id="how-to-play-screen" class="screen hidden">
+                <div class="bg-white rounded-2xl shadow-xl p-8 mb-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-3xl font-bold text-primary">如何玩</h2>
+                        <button id="back-from-instructions" class="text-gray-500 hover:text-gray-700">
+                            <i class="fa fa-arrow-left text-2xl"></i>
+                        </button>
+                    </div>
+                    <div class="space-y-6">
+                        <div class="flex items-start">
+                            <div class="bg-primary/10 rounded-full p-3 mr-4">
+                                <i class="fa fa-volume-up text-primary text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-1">听单词发音</h3>
+                                <p class="text-gray-600">点击播放按钮，仔细聆听每个单词的发音。</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-primary/10 rounded-full p-3 mr-4">
+                                <i class="fa fa-search text-primary text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-1">找出不同发音</h3>
+                                <p class="text-gray-600">在一组单词中，有一个单词的发音与其他单词不同，找出这个单词。</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-primary/10 rounded-full p-3 mr-4">
+                                <i class="fa fa-check-circle text-primary text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-1">选择答案</h3>
+                                <p class="text-gray-600">点击你认为发音不同的单词卡片，提交你的答案。</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-primary/10 rounded-full p-3 mr-4">
+                                <i class="fa fa-trophy text-primary text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-1">获得分数</h3>
+                                <p class="text-gray-600">答对题目获得分数，连续答对可以获得额外奖励！</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <div class="bg-primary/10 rounded-full p-3 mr-4">
+                                <i class="fa fa-level-up text-primary text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-1">提升难度</h3>
+                                <p class="text-gray-600">随着游戏进行，题目难度会逐渐增加，挑战你的听力极限！</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <button id="start-from-instructions" 
+                            class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white font-bold py-4 px-8 rounded-full text-xl transition-all duration-200 transform hover:scale-105">
+                        开始游戏
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Screen -->
+            <div id="game-screen" class="screen hidden">
+                <!-- Game Header -->
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex items-center">
+                        <button id="pause-btn" class="text-gray-500 hover:text-gray-700 mr-4">
+                            <i class="fa fa-pause text-2xl"></i>
+                        </button>
+                        <h2 class="text-2xl font-bold text-gray-800">Pronunciation Detective</h2>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="bg-white rounded-full px-4 py-2 shadow-md flex items-center">
+                            <i class="fa fa-star text-yellow-400 mr-2"></i>
+                            <span id="score-display" class="font-bold text-lg">0</span>
+                        </div>
+                        <div class="bg-white rounded-full px-4 py-2 shadow-md">
+                            <span class="font-bold text-lg">第 <span id="round-display">1</span> 轮</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Game Instructions -->
+                <div class="bg-white rounded-xl shadow-md p-4 mb-6">
+                    <p class="text-gray-700 text-center">
+                        <i class="fa fa-info-circle text-primary mr-2"></i>
+                        听下面的单词发音，找出其中发音不同的单词
+                    </p>
+                </div>
+
+                <!-- Audio Player Section -->
+                <div class="bg-white rounded-2xl shadow-xl p-6 mb-8">
+                    <div class="flex flex-col items-center">
+                        <div id="audio-visualization" class="w-full mb-6">
+                            <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/f9760a637e234f7aac9777ddc4568fe9~tplv-a9rns2rl98-image.image?rcl=202512021136130E75B3A41EE1928E16A6&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1767238590&x-signature=MxdHCtENOv%2BC6DnWeJd823F4UwE%3D" 
+                                 alt="Audio Wave" 
+                                 class="w-full h-40 object-cover rounded-lg">
+                            
+                            <!-- Sound Wave Animation (Hidden by default) -->
+                            <div id="sound-wave-animation" class="sound-wave hidden mt-4">
+                                <span class="bg-blue-400"></span>
+                                <span class="bg-purple-400"></span>
+                                <span class="bg-pink-400"></span>
+                                <span class="bg-red-400"></span>
+                                <span class="bg-orange-400"></span>
+                                <span class="bg-yellow-400"></span>
+                                <span class="bg-green-400"></span>
+                                <span class="bg-teal-400"></span>
+                                <span class="bg-blue-400"></span>
+                                <span class="bg-indigo-400"></span>
+                                <span class="bg-purple-400"></span>
+                                <span class="bg-pink-400"></span>
+                                <span class="bg-red-400"></span>
+                                <span class="bg-orange-400"></span>
+                                <span class="bg-yellow-400"></span>
+                                <span class="bg-green-400"></span>
+                                <span class="bg-teal-400"></span>
+                                <span class="bg-blue-400"></span>
+                                <span class="bg-indigo-400"></span>
+                                <span class="bg-purple-400"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-wrap justify-center gap-4 w-full max-w-md">
+                            <button id="play-all-btn" 
+                                    class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white rounded-full w-16 h-16 flex items-center justify-center transition-all duration-200 transform hover:scale-105">
+                                <i class="fa fa-play text-2xl"></i>
+                            </button>
+                            
+                            <div id="individual-players" class="flex flex-wrap gap-2">
+                                <!-- Individual word players will be generated here -->
+                            </div>
+                        </div>
+                        
+                        <p id="audio-hint" class="mt-4 text-gray-600 text-center">点击上方按钮播放单词发音</p>
+                    </div>
+                </div>
+
+                <!-- Words Section -->
+                <div id="words-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <!-- Words will be dynamically generated here -->
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex justify-center gap-4">
+                    <button id="submit-answer-btn" 
+                            class="btn-3d btn-3d-secondary bg-secondary hover:bg-secondary/90 text-white font-bold py-3 px-8 rounded-lg text-lg transition-all duration-200 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
+                            disabled>
+                        提交答案
+                    </button>
+                    <button id="skip-btn" 
+                            class="btn-3d bg-white hover:bg-gray-100 text-gray-700 font-bold py-3 px-8 rounded-lg text-lg shadow-[0_4px_0_0_#d1d5db] active:shadow-[0_2px_0_0_#d1d5db] transition-all duration-200 transform hover:scale-105">
+                        跳过
+                    </button>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mt-8 bg-white rounded-full h-4 shadow-inner overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-blue-500 to-purple-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+            </div>
+
+            <!-- Pause Screen -->
+            <div id="pause-screen" class="screen hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4">
+                    <h2 class="text-3xl font-bold text-center text-gray-800 mb-6">游戏暂停</h2>
+                    <div class="flex flex-col space-y-4">
+                        <button id="resume-btn" 
+                                class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white font-bold py-3 px-6 rounded-lg text-lg transition-all duration-200">
+                            继续游戏
+                        </button>
+                        <button id="restart-btn" 
+                                class="btn-3d bg-white hover:bg-gray-100 text-primary font-bold py-3 px-6 rounded-lg text-lg shadow-[0_4px_0_0_#e5e7eb] active:shadow-[0_2px_0_0_#e5e7eb] transition-all duration-200">
+                            重新开始
+                        </button>
+                        <button id="quit-btn" 
+                                class="btn-3d bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-6 rounded-lg text-lg shadow-[0_4px_0_0_#d1d5db] active:shadow-[0_2px_0_0_#d1d5db] transition-all duration-200">
+                            退出游戏
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Screen -->
+            <div id="feedback-screen" class="screen hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 text-center">
+                    <div id="correct-feedback" class="hidden">
+                        <div class="mb-6">
+                            <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/389f6e7e41f34f85a09298683da66cab~tplv-a9rns2rl98-image.image?rcl=202512021136130E75B3A41EE1928E16A6&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1767238591&x-signature=CT71ivdRtbO0Zbqr8aHtbZUJFxQ%3D" 
+                                 alt="Correct" 
+                                 class="w-32 h-32 object-contain mx-auto">
+                        </div>
+                        <h2 class="text-3xl font-bold text-accent mb-2">正确！</h2>
+                        <p id="correct-message" class="text-gray-600 mb-6">太棒了！你找到了发音不同的单词。</p>
+                        <div class="flex justify-center items-center mb-6">
+                            <div class="text-4xl font-bold text-yellow-500 mr-2">+<span id="points-earned">10</span></div>
+                            <div class="text-yellow-500">
+                                <i class="fa fa-star text-2xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="incorrect-feedback" class="hidden">
+                        <div class="mb-6">
+                            <div class="w-32 h-32 mx-auto flex items-center justify-center">
+                                <i class="fa fa-times-circle text-7xl text-red-500"></i>
+                            </div>
+                        </div>
+                        <h2 class="text-3xl font-bold text-red-500 mb-2">不正确</h2>
+                        <p class="text-gray-600 mb-2">发音不同的单词是：</p>
+                        <p id="correct-answer" class="text-xl font-semibold text-primary mb-6">单词</p>
+                        
+                        <div class="bg-blue-50 rounded-lg p-4 mb-6">
+                            <h3 class="font-semibold text-gray-800 mb-2">发音解析：</h3>
+                            <p id="pronunciation-explanation" class="text-gray-600 text-sm">
+                                解析内容将显示在这里...
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <button id="next-round-btn" 
+                            class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white font-bold py-3 px-8 rounded-lg text-lg transition-all duration-200 transform hover:scale-105">
+                        下一题
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="game-over-screen" class="screen hidden">
+                <div class="bg-white rounded-2xl shadow-xl p-8 mb-8">
+                    <h2 class="text-3xl font-bold text-center text-gray-800 mb-2">游戏结束</h2>
+                    <p class="text-center text-gray-600 mb-6">你完成了所有挑战！</p>
+                    
+                    <div class="flex justify-center mb-8">
+                        <div class="bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full w-32 h-32 flex items-center justify-center shadow-lg">
+                            <div class="text-center">
+                                <div class="text-4xl font-bold text-white">得分</div>
+                                <div id="final-score" class="text-5xl font-bold text-white">0</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">你的表现</h3>
+                        <div class="bg-gray-50 rounded-lg p-4">
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-600">总题目数：</span>
+                                <span id="total-questions" class="font-semibold">0</span>
+                            </div>
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-600">答对题目：</span>
+                                <span id="correct-questions" class="font-semibold">0</span>
+                            </div>
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-600">正确率：</span>
+                                <span id="accuracy" class="font-semibold">0%</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">最高连续答对：</span>
+                                <span id="streak" class="font-semibold">0</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">成绩趋势</h3>
+                        <div class="bg-gray-50 rounded-lg p-4">
+                            <canvas id="performance-chart" height="200"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <button id="play-again-btn" 
+                                class="btn-3d btn-3d-primary bg-primary hover:bg-primary/90 text-white font-bold py-3 px-6 rounded-lg text-lg transition-all duration-200 flex-1">
+                            再玩一次
+                        </button>
+                        <button id="back-to-menu-btn" 
+                                class="btn-3d bg-white hover:bg-gray-100 text-primary font-bold py-3 px-6 rounded-lg text-lg shadow-[0_4px_0_0_#e5e7eb] active:shadow-[0_2px_0_0_#e5e7eb] transition-all duration-200 flex-1">
+                            返回菜单
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game data
+        const gameData = {
+            score: 0,
+            round: 1,
+            totalRounds: 10,
+            currentQuestion: null,
+            questionsAnswered: 0,
+            correctAnswers: 0,
+            streak: 0,
+            maxStreak: 0,
+            performanceHistory: [],
+            selectedWordIndex: -1,
+            difficulty: 'easy', // easy, medium, hard
+            wordGroups: {
+                // Easy difficulty: simple vowel differences
+                easy: [
+                    {
+                        words: ['cat', 'bat', 'mat', 'car'],
+                        phonetics: ['/kæt/', '/bæt/', '/mæt/', '/kɑː(r)/'],
+                        differentIndex: 3,
+                        explanation: "'cat', 'bat', 'mat' 中的 'a' 发 /æ/ 音，而 'car' 中的 'ar' 发 /ɑː/ 音。"
+                    },
+                    {
+                        words: ['bed', 'red', 'pet', 'bee'],
+                        phonetics: ['/bed/', '/red/', '/pet/', '/biː/'],
+                        differentIndex: 3,
+                        explanation: "'bed', 'red', 'pet' 中的 'e' 发 /e/ 音，而 'bee' 中的 'ee' 发 /iː/ 音。"
+                    },
+                    {
+                        words: ['sun', 'fun', 'run', 'soon'],
+                        phonetics: ['/sʌn/', '/fʌn/', '/rʌn/', '/suːn/'],
+                        differentIndex: 3,
+                        explanation: "'sun', 'fun', 'run' 中的 'u' 发 /ʌ/ 音，而 'soon' 中的 'oo' 发 /uː/ 音。"
+                    },
+                    {
+                        words: ['big', 'pig', 'dig', 'bike'],
+                        phonetics: ['/bɪɡ/', '/pɪɡ/', '/dɪɡ/', '/baɪk/'],
+                        differentIndex: 3,
+                        explanation: "'big', 'pig', 'dig' 中的 'i' 发 /ɪ/ 音，而 'bike' 中的 'i' 发 /aɪ/ 音。"
+                    },
+                    {
+                        words: ['hot', 'pot', 'lot', 'home'],
+                        phonetics: ['/hɒt/', '/pɒt/', '/lɒt/', '/həʊm/'],
+                        differentIndex: 3,
+                        explanation: "'hot', 'pot', 'lot' 中的 'o' 发 /ɒ/ 音，而 'home' 中的 'o' 发 /əʊ/ 音。"
+                    }
+                ],
+                
+                // Medium difficulty: consonant clusters and similar sounds
+                medium: [
+                    {
+                        words: ['ship', 'sheep', 'shop', 'fish'],
+                        phonetics: ['/ʃɪp/', '/ʃiːp/', '/ʃɒp/', '/fɪʃ/'],
+                        differentIndex: 3,
+                        explanation: "'ship', 'sheep', 'shop' 以 /ʃ/ 音开头，而 'fish' 以 /f/ 音开头。"
+                    },
+                    {
+                        words: ['train', 'brain', 'rain', 'chair'],
+                        phonetics: ['/treɪn/', '/breɪn/', '/reɪn/', '/tʃeə(r)/'],
+                        differentIndex: 3,
+                        explanation: "'train', 'brain', 'rain' 中的 'ai' 发 /eɪ/ 音，而 'chair' 中的 'air' 发 /eə/ 音。"
+                    },
+                    {
+                        words: ['think', 'thank', 'thin', 'this'],
+                        phonetics: ['/θɪŋk/', '/θæŋk/', '/θɪn/', '/ðɪs/'],
+                        differentIndex: 3,
+                        explanation: "'think', 'thank', 'thin' 中的 'th' 发清辅音 /θ/，而 'this' 中的 'th' 发浊辅音 /ð/。"
+                    },
+                    {
+                        words: ['write', 'right', 'bright', 'wrist'],
+                        phonetics: ['/raɪt/', '/raɪt/', '/braɪt/', '/rɪst/'],
+                        differentIndex: 3,
+                        explanation: "'write', 'right', 'bright' 中的 'i' 发 /aɪ/ 音，而 'wrist' 中的 'i' 发 /ɪ/ 音。"
+                    },
+                    {
+                        words: ['knee', 'see', 'tree', 'knife'],
+                        phonetics: ['/niː/', '/siː/', '/triː/', '/naɪf/'],
+                        differentIndex: 3,
+                        explanation: "'knee', 'see', 'tree' 中的 'ee' 或 'ea' 发 /iː/ 音，而 'knife' 中的 'i' 发 /aɪ/ 音。"
+                    }
+                ],
+                
+                // Hard difficulty: subtle differences, silent letters, stress patterns
+                hard: [
+                    {
+                        words: ['record (v)', 'record (n)', 'report', 'recall'],
+                        phonetics: ['/rɪˈkɔːd/', '/ˈrekɔːd/', '/rɪˈpɔːt/', '/rɪˈkɔːl/'],
+                        differentIndex: 1,
+                        explanation: "'record (v)', 'report', 'recall' 的重音在第二个音节上，而 'record (n)' 的重音在第一个音节上。"
+                    },
+                    {
+                        words: ['through', 'though', 'thought', 'tough'],
+                        phonetics: ['/θruː/', '/ðəʊ/', '/θɔːt/', '/tʌf/'],
+                        differentIndex: 3,
+                        explanation: "'through', 'though', 'thought' 中的 'ough' 分别发 /uː/, /əʊ/, /ɔː/ 音，而 'tough' 中的 'ough' 发 /ʌf/ 音。"
+                    },
+                    {
+                        words: ['debt', 'doubt', 'debut', 'deed'],
+                        phonetics: ['/det/', '/daʊt/', '/ˈdeɪbjuː/', '/diːd/'],
+                        differentIndex: 3,
+                        explanation: "'debt', 'doubt', 'debut' 中的 'b' 或 'bt' 组合有不同的发音规则，而 'deed' 中的 'ee' 发 /iː/ 音。"
+                    },
+                    {
+                        words: ['hour', 'honest', 'honor', 'hotel'],
+                        phonetics: ['/ˈaʊə(r)/', '/ˈɒnɪst/', '/ˈɒnə(r)/', '/həʊˈtel/'],
+                        differentIndex: 3,
+                        explanation: "'hour', 'honest', 'honor' 中的 'h' 不发音，而 'hotel' 中的 'h' 发 /h/ 音。"
+                    },
+                    {
+                        words: ['colleague', 'league', 'tongue', 'vogue'],
+                        phonetics: ['/ˈkɒliːɡ/', '/liːɡ/', '/tʌŋ/', '/vəʊɡ/'],
+                        differentIndex: 2,
+                        explanation: "'colleague', 'league', 'vogue' 中的 'gue' 发 /ɡ/ 音，而 'tongue' 中的 'gue' 不发音，'ng' 发 /ŋ/ 音。"
+                    }
+                ]
+            }
+        };
+
+        // DOM Elements
+        const screens = {
+            start: document.getElementById('start-screen'),
+            howToPlay: document.getElementById('how-to-play-screen'),
+            game: document.getElementById('game-screen'),
+            pause: document.getElementById('pause-screen'),
+            feedback: document.getElementById('feedback-screen'),
+            gameOver: document.getElementById('game-over-screen')
+        };
+
+        const buttons = {
+            startGame: document.getElementById('start-game-btn'),
+            howToPlay: document.getElementById('how-to-play-btn'),
+            backFromInstructions: document.getElementById('back-from-instructions'),
+            startFromInstructions: document.getElementById('start-from-instructions'),
+            playAll: document.getElementById('play-all-btn'),
+            submitAnswer: document.getElementById('submit-answer-btn'),
+            skip: document.getElementById('skip-btn'),
+            pause: document.getElementById('pause-btn'),
+            resume: document.getElementById('resume-btn'),
+            restart: document.getElementById('restart-btn'),
+            quit: document.getElementById('quit-btn'),
+            nextRound: document.getElementById('next-round-btn'),
+            playAgain: document.getElementById('play-again-btn'),
+            backToMenu: document.getElementById('back-to-menu-btn')
+        };
+
+        const displays = {
+            score: document.getElementById('score-display'),
+            round: document.getElementById('round-display'),
+            audioHint: document.getElementById('audio-hint'),
+            wordsContainer: document.getElementById('words-container'),
+            individualPlayers: document.getElementById('individual-players'),
+            soundWaveAnimation: document.getElementById('sound-wave-animation'),
+            progressBar: document.getElementById('progress-bar'),
+            correctFeedback: document.getElementById('correct-feedback'),
+            incorrectFeedback: document.getElementById('incorrect-feedback'),
+            correctMessage: document.getElementById('correct-message'),
+            pointsEarned: document.getElementById('points-earned'),
+            correctAnswer: document.getElementById('correct-answer'),
+            pronunciationExplanation: document.getElementById('pronunciation-explanation'),
+            finalScore: document.getElementById('final-score'),
+            totalQuestions: document.getElementById('total-questions'),
+            correctQuestions: document.getElementById('correct-questions'),
+            accuracy: document.getElementById('accuracy'),
+            streak: document.getElementById('streak')
+        };
+
+        // Audio Context for speech synthesis
+        let audioContext;
+        let isPlaying = false;
+        let currentSpeechUtterance = null;
+
+        // Initialize the game
+        function initGame() {
+            // Initialize audio context
+            try {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioContext = new AudioContext();
+            } catch(e) {
+                console.warn('Web Audio API is not supported in this browser');
+            }
+
+            // Add event listeners
+            addEventListeners();
+
+            // Show start screen
+            showScreen(screens.start);
+        }
+
+        // Add event listeners
+        function addEventListeners() {
+            // Start screen buttons
+            buttons.startGame.addEventListener('click', startGame);
+            buttons.howToPlay.addEventListener('click', () => showScreen(screens.howToPlay));
+            
+            // How to play screen buttons
+            buttons.backFromInstructions.addEventListener('click', () => showScreen(screens.start));
+            buttons.startFromInstructions.addEventListener('click', startGame);
+            
+            // Game screen buttons
+            buttons.playAll.addEventListener('click', playAllWords);
+            buttons.submitAnswer.addEventListener('click', checkAnswer);
+            buttons.skip.addEventListener('click', skipQuestion);
+            buttons.pause.addEventListener('click', () => showScreen(screens.pause));
+            
+            // Pause screen buttons
+            buttons.resume.addEventListener('click', () => showScreen(screens.game));
+            buttons.restart.addEventListener('click', restartGame);
+            buttons.quit.addEventListener('click', quitGame);
+            
+            // Feedback screen buttons
+            buttons.nextRound.addEventListener('click', nextRound);
+            
+            // Game over screen buttons
+            buttons.playAgain.addEventListener('click', restartGame);
+            buttons.backToMenu.addEventListener('click', quitGame);
+        }
+
+        // Show specific screen
+        function showScreen(screen) {
+            // Hide all screens
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            
+            // Show selected screen
+            screen.classList.remove('hidden');
+            
+            // Special handling for certain screens
+            if (screen === screens.game) {
+                // Update progress bar when game screen is shown
+                updateProgressBar();
+            } else if (screen === screens.pause) {
+                // Stop audio if paused
+                stopSpeech();
+            } else if (screen === screens.feedback) {
+                // Stop audio if feedback is shown
+                stopSpeech();
+            }
+        }
+
+        // Start the game
+        function startGame() {
+            // Reset game data
+            resetGameData();
+            
+            // Show game screen
+            showScreen(screens.game);
+            
+            // Load first question
+            loadQuestion();
+        }
+
+        // Reset game data
+        function resetGameData() {
+            gameData.score = 0;
+            gameData.round = 1;
+            gameData.questionsAnswered = 0;
+            gameData.correctAnswers = 0;
+            gameData.streak = 0;
+            gameData.maxStreak = 0;
+            gameData.performanceHistory = [];
+            gameData.currentQuestion = null;
+            gameData.selectedWordIndex = -1;
+            
+            // Update displays
+            displays.score.textContent = gameData.score;
+            displays.round.textContent = gameData.round;
+            displays.progressBar.style.width = '0%';
+        }
+
+        // Load a new question
+        function loadQuestion() {
+            // Clear previous words
+            displays.wordsContainer.innerHTML = '';
+            displays.individualPlayers.innerHTML = '';
+            
+            // Reset selected word index
+            gameData.selectedWordIndex = -1;
+            
+            // Disable submit button
+            buttons.submitAnswer.disabled = true;
+            
+            // Get word group based on difficulty
+            const wordGroups = gameData.wordGroups[gameData.difficulty];
+            const randomIndex = Math.floor(Math.random() * wordGroups.length);
+            gameData.currentQuestion = wordGroups[randomIndex];
+            
+            // Create word cards
+            gameData.currentQuestion.words.forEach((word, index) => {
+                // Create word card
+                const wordCard = document.createElement('div');
+                wordCard.className = 'word-card';
+                wordCard.dataset.index = index;
+                
+                // Word content
+                wordCard.innerHTML = `
+                    <h3 class="text-xl font-bold text-gray-800">${word}</h3>
+                    <p class="text-sm text-gray-500">${gameData.currentQuestion.phonetics[index]}</p>
+                `;
+                
+                // Add click event
+                wordCard.addEventListener('click', () => selectWord(index));
+                
+                displays.wordsContainer.appendChild(wordCard);
+                
+                // Create individual play button
+                const playButton = document.createElement('button');
+                playButton.className = 'bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full w-10 h-10 flex items-center justify-center transition-all duration-200';
+                playButton.innerHTML = '<i class="fa fa-volume-up"></i>';
+                playButton.dataset.index = index;
+                playButton.addEventListener('click', () => playWord(index));
+                
+                displays.individualPlayers.appendChild(playButton);
+            });
+            
+            // Update round display
+            displays.round.textContent = gameData.round;
+            
+            // Update progress bar
+            updateProgressBar();
+            
+            // Auto-play all words
+            setTimeout(playAllWords, 500);
+        }
+
+        // Select a word
+        function selectWord(index) {
+            // Remove previous selection
+            const wordCards = displays.wordsContainer.querySelectorAll('.word-card');
+            wordCards.forEach(card => card.classList.remove('selected'));
+            
+            // Set new selection
+            gameData.selectedWordIndex = index;
+            wordCards[index].classList.add('selected');
+            
+            // Enable submit button
+            buttons.submitAnswer.disabled = false;
+        }
+
+        // Play all words in sequence
+        function playAllWords() {
+            if (isPlaying) return;
+            
+            isPlaying = true;
+            displays.soundWaveAnimation.classList.remove('hidden');
+            displays.audioHint.textContent = '正在播放所有单词...';
+            
+            // Play each word with a delay
+            let delay = 0;
+            gameData.currentQuestion.words.forEach((word, index) => {
+                setTimeout(() => {
+                    playWordAudio(word);
+                    
+                    // Highlight current word
+                    const wordCards = displays.wordsContainer.querySelectorAll('.word-card');
+                    wordCards.forEach(card => card.classList.remove('ring-2', 'ring-primary'));
+                    wordCards[index].classList.add('ring-2', 'ring-primary');
+                    
+                    // If last word, reset after playing
+                    if (index === gameData.currentQuestion.words.length - 1) {
+                        setTimeout(() => {
+                            wordCards.forEach(card => card.classList.remove('ring-2', 'ring-primary'));
+                            displays.soundWaveAnimation.classList.add('hidden');
+                            displays.audioHint.textContent = '点击上方按钮播放单词发音，或点击单词卡片选择答案';
+                            isPlaying = false;
+                        }, 1000);
+                    }
+                }, delay);
+                
+                delay += 1500; // 1.5 seconds between words
+            });
+        }
+
+        // Play a single word
+        function playWord(index) {
+            if (isPlaying) return;
+            
+            const word = gameData.currentQuestion.words[index];
+            playWordAudio(word);
+            
+            // Highlight the word being played
+            const wordCards = displays.wordsContainer.querySelectorAll('.word-card');
+            wordCards.forEach(card => card.classList.remove('ring-2', 'ring-primary'));
+            wordCards[index].classList.add('ring-2', 'ring-primary');
+            
+            // Reset highlight after playing
+            setTimeout(() => {
+                wordCards[index].classList.remove('ring-2', 'ring-primary');
+            }, 1000);
+        }
+
+        // Play word audio using speech synthesis
+        function playWordAudio(word) {
+            if (currentSpeechUtterance) {
+                window.speechSynthesis.cancel();
+            }
+            
+            // Create new speech utterance
+            currentSpeechUtterance = new SpeechSynthesisUtterance(word);
+            currentSpeechUtterance.lang = 'en-US';
+            currentSpeechUtterance.rate = 0.8; // Slightly slower for clarity
+            
+            // Start speaking
+            window.speechSynthesis.speak(currentSpeechUtterance);
+            
+            // Show sound wave animation
+            displays.soundWaveAnimation.classList.remove('hidden');
+            
+            // Hide animation when speech ends
+            currentSpeechUtterance.onend = function() {
+                displays.soundWaveAnimation.classList.add('hidden');
+                currentSpeechUtterance = null;
+            };
+        }
+
+        // Stop speech synthesis
+        function stopSpeech() {
+            if (currentSpeechUtterance) {
+                window.speechSynthesis.cancel();
+                currentSpeechUtterance = null;
+            }
+            displays.soundWaveAnimation.classList.add('hidden');
+            isPlaying = false;
+        }
+
+        // Check the selected answer
+        function checkAnswer() {
+            if (gameData.selectedWordIndex === -1) return;
+            
+            // Increment questions answered count
+            gameData.questionsAnswered++;
+            
+            // Check if answer is correct
+            const isCorrect = gameData.selectedWordIndex === gameData.currentQuestion.differentIndex;
+            
+            if (isCorrect) {
+                // Increment correct answers count
+                gameData.correctAnswers++;
+                
+                // Increment streak
+                gameData.streak++;
+                if (gameData.streak > gameData.maxStreak) {
+                    gameData.maxStreak = gameData.streak;
+                }
+                
+                // Calculate points (more points for higher difficulty and longer streaks)
+                let points = 10;
+                if (gameData.difficulty === 'medium') points = 15;
+                if (gameData.difficulty === 'hard') points = 20;
+                
+                // Add streak bonus
+                if (gameData.streak > 1) {
+                    points += Math.floor(points * (gameData.streak * 0.1));
+                }
+                
+                // Update score
+                gameData.score += points;
+                displays.score.textContent = gameData.score;
+                
+                // Show correct feedback
+                displays.correctFeedback.classList.remove('hidden');
+                displays.incorrectFeedback.classList.add('hidden');
+                displays.pointsEarned.textContent = points;
+                
+                // Add streak message
+                if (gameData.streak >= 3) {
+                    const streakMessages = [
+                        '太棒了！连续答对！',
+                        '太厉害了！继续保持！',
+                        '不可思议！你有敏锐的耳朵！',
+                        '太神了！你是发音大师！'
+                    ];
+                    const messageIndex = Math.min(gameData.streak - 3, streakMessages.length - 1);
+                    displays.correctMessage.textContent = streakMessages[messageIndex];
+                } else {
+                    displays.correctMessage.textContent = '太棒了！你找到了发音不同的单词。';
+                }
+                
+                // Create confetti effect
+                createConfetti();
+            } else {
+                // Reset streak
+                gameData.streak = 0;
+                
+                // Show incorrect feedback
+                displays.correctFeedback.classList.add('hidden');
+                displays.incorrectFeedback.classList.remove('hidden');
+                
+                const correctWord = gameData.currentQuestion.words[gameData.currentQuestion.differentIndex];
+                displays.correctAnswer.textContent = correctWord;
+                displays.pronunciationExplanation.textContent = gameData.currentQuestion.explanation;
+                
+                // Highlight correct and incorrect choices
+                const wordCards = displays.wordsContainer.querySelectorAll('.word-card');
+                wordCards[gameData.selectedWordIndex].classList.add('incorrect');
+                wordCards[gameData.currentQuestion.differentIndex].classList.add('correct');
+            }
+            
+            // Record performance
+            gameData.performanceHistory.push(isCorrect ? 1 : 0);
+            
+            // Show feedback screen
+            showScreen(screens.feedback);
+        }
+
+        // Skip the current question
+        function skipQuestion() {
+            // Reset streak
+            gameData.streak = 0;
+            
+            // Increment questions answered count
+            gameData.questionsAnswered++;
+            
+            // Record performance (skipped questions count as incorrect)
+            gameData.performanceHistory.push(0);
+            
+            // Show incorrect feedback
+            displays.correctFeedback.classList.add('hidden');
+            displays.incorrectFeedback.classList.remove('hidden');
+            
+            const correctWord = gameData.currentQuestion.words[gameData.currentQuestion.differentIndex];
+            displays.correctAnswer.textContent = correctWord;
+            displays.pronunciationExplanation.textContent = gameData.currentQuestion.explanation;
+            
+            // Highlight correct answer
+            const wordCards = displays.wordsContainer.querySelectorAll('.word-card');
+            wordCards[gameData.currentQuestion.differentIndex].classList.add('correct');
+            
+            // Show feedback screen
+            showScreen(screens.feedback);
+        }
+
+        // Create confetti effect
+        function createConfetti() {
+            const colors = ['#f00', '#0f0', '#00f', '#ff0', '#f0f', '#0ff'];
+            
+            for (let i = 0; i < 100; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = `${Math.random() * 3}s`;
+                
+                document.body.appendChild(confetti);
+                
+                // Remove confetti after animation
+                setTimeout(() => {
+                    confetti.remove();
+                }, 3000);
+            }
+        }
+
+        // Proceed to next round
+        function nextRound() {
+            // Hide feedback screen
+            screens.feedback.classList.add('hidden');
+            
+            // Check if game is over
+            if (gameData.round >= gameData.totalRounds) {
+                endGame();
+                return;
+            }
+            
+            // Increment round
+            gameData.round++;
+            
+            // Increase difficulty every 3 rounds
+            if (gameData.round % 3 === 0) {
+                if (gameData.difficulty === 'easy') {
+                    gameData.difficulty = 'medium';
+                } else if (gameData.difficulty === 'medium') {
+                    gameData.difficulty = 'hard';
+                }
+            }
+            
+            // Load next question
+            loadQuestion();
+            
+            // Show game screen
+            showScreen(screens.game);
+        }
+
+        // End the game
+        function endGame() {
+            // Calculate statistics
+            const accuracy = Math.round((gameData.correctAnswers / gameData.questionsAnswered) * 100);
+            
+            // Update game over screen
+            displays.finalScore.textContent = gameData.score;
+            displays.totalQuestions.textContent = gameData.questionsAnswered;
+            displays.correctQuestions.textContent = gameData.correctAnswers;
+            displays.accuracy.textContent = `${accuracy}%`;
+            displays.streak.textContent = gameData.maxStreak;
+            
+            // Create performance chart
+            createPerformanceChart();
+            
+            // Show game over screen
+            showScreen(screens.gameOver);
+        }
+
+        // Create performance chart
+        function createPerformanceChart() {
+            const ctx = document.getElementById('performance-chart').getContext('2d');
+            
+            // Calculate cumulative correct answers
+            const cumulativeCorrect = [];
+            let runningTotal = 0;
+            
+            gameData.performanceHistory.forEach((correct, index) => {
+                runningTotal += correct;
+                cumulativeCorrect.push(runningTotal);
+            });
+            
+            // Create rounds array
+            const rounds = Array.from({ length: gameData.performanceHistory.length }, (_, i) => i + 1);
+            
+            // Create chart
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: rounds,
+                    datasets: [{
+                        label: '累计正确答案',
+                        data: cumulativeCorrect,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: gameData.performanceHistory.length,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // Restart the game
+        function restartGame() {
+            // Reset game data
+            resetGameData();
+            
+            // Hide all screens except game screen
+            showScreen(screens.game);
+            
+            // Load first question
+            loadQuestion();
+        }
+
+        // Quit the game
+        function quitGame() {
+            // Reset game data
+            resetGameData();
+            
+            // Show start screen
+            showScreen(screens.start);
+        }
+
+        // Update progress bar
+        function updateProgressBar() {
+            const progress = ((gameData.round - 1) / gameData.totalRounds) * 100;
+            displays.progressBar.style.width = `${progress}%`;
+        }
+
+        // Initialize the game when the page loads
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
